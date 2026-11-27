@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PWHL Game Center</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: #13161f;
+      --subcard: #191d28;
+      --border: #262b38;
+      --text: #f1f5f9;
+      --muted: #8b95a5;
+      --accent: #ef4444;
+      --accent-soft: rgba(239, 68, 68, 0.18);
+      --green: #10b981;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 0.75rem;
+      min-height: 100dvh;
+    }
+    .app {
+      width: 100%;
+      max-width: 1360px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: clip;
+      box-shadow: 0 20px 45px rgba(0,0,0,0.45);
+      display: flex;
+      flex-direction: column;
+      min-height: calc(100dvh - 1.5rem);
+    }
+    .top-bar {
+      padding: 0.65rem 1rem;
+      background: #0e1017;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    select {
+      background: var(--subcard);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.5rem 0.7rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    #seasonSelect { min-width: 165px; flex: 0 1 240px; }
+    #gameSelect { flex: 1 1 320px; min-width: 200px; }
+    .rt-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--muted); flex-shrink: 0;
+    }
+    .rt-dot.connected { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px;
+      padding: 0; margin: -1px; overflow: hidden;
+      clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+
+    .scoreboard {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      padding: 0.85rem 1.25rem;
+      background: radial-gradient(circle at top, #1d2230 0%, var(--card) 75%);
+      border-bottom: 1px solid var(--border);
+      gap: 0.85rem;
+    }
+    .team { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+    .team.home { justify-content: flex-end; text-align: right; }
+    .team.visitor { justify-content: flex-start; text-align: left; }
+    .team img.team-logo { width: clamp(32px, 4.5vw, 44px); height: clamp(32px, 4.5vw, 44px); object-fit: contain; flex-shrink: 0; }
+    .logo-fallback {
+      width: clamp(32px, 4.5vw, 44px); height: clamp(32px, 4.5vw, 44px); border-radius: 10px;
+      background: var(--subcard); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 0.78rem; letter-spacing: 0.05em;
+      color: var(--accent); flex-shrink: 0;
+    }
+    .team-code { font-weight: 800; font-size: clamp(0.95rem, 1.5vw, 1.15rem); letter-spacing: 0.04em; color: var(--muted); }
+    .team-score { font-weight: 900; font-size: clamp(1.45rem, 2.8vw, 2rem); line-height: 1; color: #fff; }
+    .team-sub { font-size: 0.72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .score-box { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; text-align: center; }
+    .badge {
+      font-size: 0.68rem; font-weight: 800; padding: 0.16rem 0.55rem;
+      border-radius: 999px; text-transform: uppercase; background: var(--subcard);
+      border: 1px solid var(--border); letter-spacing: 0.06em;
+    }
+    .badge.live { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .shots-pill { font-size: 0.72rem; font-weight: 700; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
+    .clock-pill {
+      font-family: monospace; font-size: 0.84rem; font-weight: 700;
+      background: var(--subcard); border: 1px solid var(--border);
+      padding: 0.14rem 0.5rem; border-radius: 6px;
+    }
+    .countdown { font-family: monospace; font-size: 1rem; color: #c4b5fd; font-weight: 700; }
+
+    .view-container { padding: 1.15rem 1.25rem; flex: 1; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .bottom-nav {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      background: #0e1017;
+      border-top: 1px solid var(--border);
+      position: sticky;
+      bottom: 0;
+      z-index: 20;
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted);
+      padding: 0.9rem 0.25rem; font-size: clamp(0.66rem, 1.3vw, 0.8rem); font-weight: 800;
+      letter-spacing: 0.06em; cursor: pointer; position: relative;
+    }
+    .nav-btn:hover { color: var(--text); }
+    .nav-btn.active { color: #fff; }
+    .nav-btn.active::after {
+      content: ""; position: absolute; bottom: 6px; left: 22%; right: 22%;
+      height: 2.5px; background: #fff; border-radius: 2px;
+    }
+
+    .sub-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 0.9rem; gap: 0.5rem; flex-wrap: wrap;
+    }
+    .team-tag { font-weight: 900; font-size: 0.95rem; color: var(--accent); letter-spacing: 0.04em; }
+    .pill-group {
+      display: flex; gap: 0.35rem; background: #0e1017;
+      padding: 0.25rem; border-radius: 999px; border: 1px solid var(--border); flex-wrap: wrap;
+    }
+    .pill-btn {
+      background: none; border: none; color: var(--muted);
+      padding: 0.35rem 0.8rem; border-radius: 999px;
+      font-size: 0.74rem; font-weight: 800; letter-spacing: 0.04em; cursor: pointer;
+    }
+    .pill-btn.active { background: #fff; color: #0b0d12; }
+
+    .turned-banner {
+      background: linear-gradient(90deg, rgba(239,68,68,0.16), rgba(19,22,31,0.4));
+      border: 1px solid rgba(239,68,68,0.3); border-radius: 10px;
+      padding: 0.8rem 1rem; margin-bottom: 0.9rem;
+    }
+    .turned-label { font-size: 0.68rem; font-weight: 800; color: var(--accent); letter-spacing: 0.06em; text-transform: uppercase; }
+    .turned-title { font-size: 1.08rem; font-weight: 800; margin: 0.15rem 0; }
+    .turned-sub { font-size: 0.84rem; color: #cbd5e1; }
+
+    .chart-box {
+      background: #0e1017; border: 1px solid var(--border);
+      border-radius: 10px; padding: 0.75rem; margin-bottom: 0.9rem;
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem; margin-bottom: 0.7rem; }
+    .grid-2-desktop { display: grid; grid-template-columns: 1fr; gap: 0.85rem; }
+    @media (min-width: 960px) {
+      .grid-2-desktop { grid-template-columns: 1.45fr 1fr; align-items: start; }
+      .roster-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+    }
+    @media (max-width: 600px) {
+      body { padding: 0; }
+      .app { border-radius: 0; border-left: none; border-right: none; min-height: 100dvh; }
+      .scoreboard { padding: 0.7rem 0.65rem; gap: 0.45rem; }
+      .view-container { padding: 0.8rem; }
+      .grid-3 { grid-template-columns: 1fr; }
+      .stars-row { gap: 0.4rem; }
+    }
+
+    .stat-card { background: var(--subcard); border: 1px solid var(--border); border-radius: 10px; padding: 0.75rem 0.9rem; }
+    .stat-label { font-size: 0.68rem; font-weight: 800; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+    .stat-val { font-size: 1.25rem; font-weight: 900; margin: 0.2rem 0; }
+    .stat-val.red { color: var(--accent); }
+    .stat-sub { font-size: 0.76rem; color: var(--muted); }
+
+    .mover-card {
+      background: var(--subcard); border: 1px solid var(--border);
+      border-radius: 10px; padding: 0.6rem 0.75rem;
+      display: flex; align-items: center; gap: 0.65rem;
+    }
+    .avatar {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: var(--accent-soft); border: 1.5px solid var(--accent);
+      color: #fff; font-weight: 800; font-size: 0.78rem;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; flex-shrink: 0;
+    }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+    .section-title {
+      font-size: 0.74rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--muted); margin: 0.95rem 0 0.5rem;
+    }
+    .section-title:first-child { margin-top: 0; }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 0.75rem; }
+    table { width: 100%; min-width: 340px; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 0.55rem 0.5rem; text-align: center; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; }
+    th:first-child, td:first-child { text-align: left; }
+    .event {
+      padding: 0.6rem 0.7rem; border-bottom: 1px solid var(--border);
+      font-size: 0.86rem; display: flex; gap: 0.75rem; align-items: baseline;
+    }
+    .event-time { font-family: monospace; color: var(--muted); min-width: 74px; font-size: 0.8rem; flex-shrink: 0; }
+    .event-goal { background: rgba(239, 68, 68, 0.14); border-radius: 6px; margin: 0.25rem 0; }
+    .event-pen { background: rgba(245, 158, 11, 0.1); border-radius: 6px; margin: 0.25rem 0; }
+    .empty { text-align: center; color: var(--muted); padding: 2.25rem 0; font-size: 0.92rem; }
+
+    .bar-row { margin-bottom: 0.85rem; }
+    .bar-labels { display: flex; justify-content: space-between; font-size: 0.84rem; font-weight: 700; margin-bottom: 0.3rem; }
+    .bar-track { display: flex; height: 9px; border-radius: 999px; overflow: hidden; background: #0e1017; gap: 2px; }
+    .bar-v { background: #64748b; }
+    .bar-h { background: var(--accent); }
+
+    .recap-grid { display: grid; grid-template-columns: 1fr; gap: 0.95rem; }
+    @media (min-width: 960px) {
+      .recap-grid { grid-template-columns: 1.08fr 1fr; align-items: stretch; }
+    }
+    .recap-col { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+    .recap-callout {
+      background: #0e1017;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 0.75rem 0.95rem;
+    }
+    .recap-callout-title { font-size: 1rem; font-weight: 800; color: #fff; margin-bottom: 0.18rem; }
+    .recap-callout-sub { font-size: 0.82rem; color: var(--muted); }
+    .recap-chart-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.68rem; font-weight: 800; letter-spacing: 0.07em;
+      color: var(--muted); text-transform: uppercase;
+    }
+    .recap-chart-card {
+      background: #0e1017; border: 1px solid var(--border);
+      border-radius: 10px; padding: 0.65rem 0.65rem 0.5rem;
+      flex: 1; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .pp-strip {
+      display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.5rem;
+      margin-top: 0.35rem; padding-top: 0.3rem; border-top: 1px solid rgba(38,43,56,0.6);
+    }
+    .pp-strip-label { font-size: 0.64rem; font-weight: 800; color: var(--muted); letter-spacing: 0.06em; }
+    .stars-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+    .star-card {
+      background: #0e1017; border: 1px solid var(--border); border-radius: 10px;
+      padding: 0.65rem 0.5rem 0.7rem; text-align: center; position: relative;
+      display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
+    }
+    .star-rank {
+      position: absolute; top: 0.45rem; left: 0.55rem;
+      font-size: 0.66rem; color: #facc15; letter-spacing: 0.5px; line-height: 1;
+    }
+    .star-avatar {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: var(--accent-soft); border: 1.5px solid var(--border);
+      color: #fff; font-weight: 800; font-size: 0.8rem;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; margin-top: 0.15rem;
+    }
+    .star-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .star-name { font-size: 0.84rem; font-weight: 800; color: #fff; line-height: 1.15; }
+    .star-stat { font-size: 0.74rem; color: var(--muted); font-weight: 600; }
+
+    .recap-card {
+      background: #0e1017; border: 1px solid var(--border);
+      border-radius: 10px; padding: 0.7rem 0.85rem;
+    }
+    .recap-card-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.68rem; font-weight: 800; letter-spacing: 0.07em;
+      color: var(--muted); text-transform: uppercase; margin-bottom: 0.55rem;
+    }
+    .goalie-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0.3rem 0; font-size: 0.85rem;
+    }
+    .goalie-info { display: flex; align-items: center; gap: 0.5rem; font-weight: 800; color: #fff; }
+    .goalie-info img.team-logo { width: 18px; height: 18px; object-fit: contain; }
+    .goalie-info .logo-fallback { width: 18px; height: 18px; font-size: 0.55rem; border-radius: 4px; }
+    .goalie-metrics { display: flex; align-items: center; gap: 0.65rem; font-variant-numeric: tabular-nums; }
+    .goalie-saves { color: var(--muted); font-size: 0.82rem; font-weight: 600; }
+    .goalie-gsax { font-weight: 800; min-width: 2.6rem; text-align: right; }
+    .goalie-gsax.pos { color: var(--green); }
+    .goalie-gsax.neg { color: #f87171; }
+
+    .xg-bar-track {
+      display: flex; height: 6px; border-radius: 999px; overflow: hidden;
+      background: #1e2330; gap: 2px; margin: 0.15rem 0 0.45rem;
+    }
+    .xg-bar-v { background: #6b242c; }
+    .xg-bar-h { background: var(--accent); }
+    .xg-vals {
+      display: flex; justify-content: space-between; font-size: 0.88rem;
+      font-weight: 800; color: #f87171; font-variant-numeric: tabular-nums;
+    }
+
+    .goals-card { flex: 1; display: flex; flex-direction: column; }
+    .goals-pager { display: flex; align-items: center; gap: 0.45rem; }
+    .pager-btn {
+      background: none; border: none; color: var(--muted); cursor: pointer;
+      font-size: 0.72rem; padding: 0.1rem 0.25rem; line-height: 1;
+    }
+    .pager-btn:hover:not(:disabled) { color: #fff; }
+    .pager-btn:disabled { opacity: 0.3; cursor: default; }
+    .goal-item {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 0.65rem; padding: 0.45rem 0; border-bottom: 1px solid rgba(38,43,56,0.55);
+    }
+    .goal-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .goal-left { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+    .goal-avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: var(--accent-soft); border: 1.5px solid var(--accent);
+      color: #fff; font-weight: 800; font-size: 0.72rem;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; flex-shrink: 0;
+    }
+    .goal-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .goal-main { font-size: 0.84rem; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .goal-assists { font-size: 0.74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .goal-right { display: flex; align-items: center; gap: 0.45rem; flex-shrink: 0; font-size: 0.76rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .goal-tag {
+      background: var(--accent); color: #fff; font-size: 0.62rem; font-weight: 800;
+      padding: 0.14rem 0.42rem; border-radius: 999px; letter-spacing: 0.04em;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top-bar">
+      <select id="seasonSelect" title="Select Season" aria-label="Select Season">
+        <option value="scorebar">Recent / Live (±8d)</option>
+      </select>
+      <select id="gameSelect" title="Select Game" aria-label="Select Game">
+        <option>Loading PWHL schedule...</option>
+      </select>
+      <span id="rtDot" class="rt-dot" title="Firebase Live Feed: Disconnected" role="status" aria-label="Live feed disconnected"></span>
+    </div>
+
+    <div id="scoreboard" class="scoreboard">
+      <div class="empty" style="grid-column:1/-1;">Fetching PWHL games...</div>
+    </div>
+
+    <div class="view-container">
+      <div id="view-recap" class="view active" role="tabpanel" aria-labelledby="tab-recap"></div>
+      <div id="view-score" class="view" role="tabpanel" aria-labelledby="tab-score"></div>
+      <div id="view-plays" class="view" role="tabpanel" aria-labelledby="tab-plays"></div>
+      <div id="view-players" class="view" role="tabpanel" aria-labelledby="tab-players"></div>
+      <div id="view-stats" class="view" role="tabpanel" aria-labelledby="tab-stats"></div>
+      <div id="view-rink" class="view" role="tabpanel" aria-labelledby="tab-rink"></div>
+    </div>
+
+    <nav class="bottom-nav" role="tablist" aria-label="Game views">
+      <button id="tab-recap" class="nav-btn active" data-view="recap" role="tab" aria-selected="true" aria-controls="view-recap">RECAP</button>
+      <button id="tab-score" class="nav-btn" data-view="score" role="tab" aria-selected="false" aria-controls="view-score">SCORE</button>
+      <button id="tab-plays" class="nav-btn" data-view="plays" role="tab" aria-selected="false" aria-controls="view-plays">PLAYS</button>
+      <button id="tab-players" class="nav-btn" data-view="players" role="tab" aria-selected="false" aria-controls="view-players">PLAYERS</button>
+      <button id="tab-stats" class="nav-btn" data-view="stats" role="tab" aria-selected="false" aria-controls="view-stats">STATS</button>
+      <button id="tab-rink" class="nav-btn" data-view="rink" role="tab" aria-selected="false" aria-controls="view-rink">RINK</button>
+    </nav>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
